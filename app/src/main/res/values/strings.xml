@@ -7,6 +7,11 @@
     <string name="device_admin_description">Allows Thia to lock and turn off your screen when you say \"lock screen\".</string>
     <string name="accessibility_service_label">Thia Navigation &amp; Power Helper</string>
     <string name="accessibility_service_description">Optional: Allows Thia to open the Power Menu, Recent Apps, or navigate back/home by voice. Thia never reads or uploads your screen content.</string>
+    <string name="recognition_service_label">Thia Voice Recognition</string>
+    <string name="assistant_role_title">Assistant role (experimental)</string>
+    <string name="assistant_role_subtitle">Test default digital assistant role &amp; CAPTURE_AUDIO_HOTWORD permission</string>
+    <string name="assistant_role_choose_button">Choose Default Digital Assistant App</string>
+    <string name="assistant_role_refresh_button">Refresh Status</string>
 
     <!-- Foreground Notification -->
     <string name="notification_channel_assistant_name">Thia Voice Assistant</string>

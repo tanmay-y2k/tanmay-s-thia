@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.WarningAmber
@@ -128,6 +129,7 @@ fun SettingsScreen(
     onOpenPermissionsWizard: () -> Unit,
     onOpenBatteryHelp: () -> Unit,
     onOpenCrashLog: () -> Unit,
+    onOpenAssistantRole: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -805,6 +807,14 @@ fun SettingsScreen(
                     subtitle = "Inspect last 5 crashes, exit reasons & play-music steps (Copy / Share / Clear)",
                     onClick = onOpenCrashLog,
                     testTag = "open_crash_log_row"
+                )
+
+                SettingsNavRow(
+                    icon = Icons.Filled.Science,
+                    title = "Assistant role (experimental)",
+                    subtitle = "Check default digital assistant role & CAPTURE_AUDIO_HOTWORD status",
+                    onClick = onOpenAssistantRole,
+                    testTag = "open_assistant_role_row"
                 )
 
                 Row(verticalAlignment = Alignment.Top) {

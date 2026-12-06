@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -34,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -49,6 +51,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.service.ThiaForegroundService
 import com.example.ui.ThiaViewModel
+import com.example.ui.screens.AssistantRoleScreen
 import com.example.ui.screens.BatteryHelpScreen
 import com.example.ui.screens.CrashLogScreen
 import com.example.ui.screens.CustomCommandsScreen
@@ -77,6 +80,7 @@ private object Routes {
     const val BATTERY_HELP = "battery_help"
     const val LEARNED_PHRASES = "learned_phrases"
     const val CRASH_LOG = "crash_log"
+    const val ASSISTANT_ROLE = "assistant_role"
 }
 
 private data class TopNavItem(
@@ -93,32 +97,63 @@ private data class TopNavItem(
  */
 class MainActivity : ComponentActivity() {
 
+    private val assistCoreNavTick = mutableIntStateOf(0)
+    private var lastAssistTriggerMs: Long = 0L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handleResumeIntent(intent)
+        if (savedInstanceState == null) {
+            handleLaunchIntent(intent)
+        }
 
         setContent {
             ThiaTheme {
-                ThiaRootApp()
+                ThiaRootApp(assistCoreNavTick = assistCoreNavTick.intValue)
             }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleResumeIntent(intent)
+        setIntent(intent)
+        handleLaunchIntent(intent)
     }
 
-    private fun handleResumeIntent(intent: Intent?) {
-        if (intent?.getBooleanExtra("auto_start_thia", false) == true) {
-            ThiaForegroundService.startService(this)
+    private fun handleLaunchIntent(intent: Intent?) {
+        try {
+            if (intent == null) return
+            val isAssistLaunch = intent.action == Intent.ACTION_ASSIST ||
+                intent.getBooleanExtra(EXTRA_START_COMMAND_LISTEN, false)
+            if (isAssistLaunch) {
+                intent.removeExtra(EXTRA_START_COMMAND_LISTEN)
+                val now = System.currentTimeMillis()
+                if (now - lastAssistTriggerMs >= ASSIST_TRIGGER_DEBOUNCE_MS) {
+                    lastAssistTriggerMs = now
+                    assistCoreNavTick.intValue += 1
+                    ThiaForegroundService.triggerManualListen(this)
+                }
+                return
+            }
+            if (intent.getBooleanExtra("auto_start_thia", false)) {
+                intent.removeExtra("auto_start_thia")
+                ThiaForegroundService.startService(this)
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to handle launch intent safely", t)
         }
+    }
+
+    companion object {
+        private const val TAG = "MainActivity"
+        const val EXTRA_START_COMMAND_LISTEN = "extra_start_command_listen"
+        private const val ASSIST_TRIGGER_DEBOUNCE_MS = 800L
     }
 }
 
 @Composable
 private fun ThiaRootApp(
+    assistCoreNavTick: Int,
     viewModel: ThiaViewModel = viewModel()
 ) {
     val navController = rememberNavController()
@@ -137,6 +172,19 @@ private fun ThiaRootApp(
         if (!onboardingCompleted && currentRoute == Routes.CORE) {
             navController.navigate(Routes.ONBOARDING) {
                 launchSingleTop = true
+            }
+        }
+    }
+
+    LaunchedEffect(assistCoreNavTick) {
+        if (assistCoreNavTick > 0 && currentRoute != Routes.CORE) {
+            runCatching {
+                navController.navigate(Routes.CORE) {
+                    popUpTo(navController.graph.findStartDestination().id) {
+                        saveState = true
+                    }
+                    launchSingleTop = true
+                }
             }
         }
     }
@@ -378,7 +426,8 @@ private fun ThiaRootApp(
                             onOpenLearnedPhrases = { navController.navigate(Routes.LEARNED_PHRASES) },
                             onOpenPermissionsWizard = { navController.navigate(Routes.ONBOARDING) },
                             onOpenBatteryHelp = { navController.navigate(Routes.BATTERY_HELP) },
-                            onOpenCrashLog = { navController.navigate(Routes.CRASH_LOG) }
+                            onOpenCrashLog = { navController.navigate(Routes.CRASH_LOG) },
+                            onOpenAssistantRole = { navController.navigate(Routes.ASSISTANT_ROLE) }
                         )
                     }
 
@@ -400,6 +449,12 @@ private fun ThiaRootApp(
 
                     composable(Routes.CRASH_LOG) {
                         CrashLogScreen(
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(Routes.ASSISTANT_ROLE) {
+                        AssistantRoleScreen(
                             onBack = { navController.popBackStack() }
                         )
                     }
